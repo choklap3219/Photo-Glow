@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>แต่งรูปวิว — ไม่ใช้ AI</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-thai@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-thai@5/600.css">
+<style>
+:root{
+  --bg:#0f1311; --panel:#171c19; --line:#26302a; --text:#e8efe9; --mute:#8a978e;
+  --acc:#7fd6a3; --acc2:#6cc3e8;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px}
+body{display:flex;flex-direction:column;min-height:100dvh}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.2px}
+header .badge{font-size:11px;color:var(--acc);border:1px solid #2f4a3a;border-radius:99px;padding:3px 9px}
+#stage{position:relative;flex:1 1 auto;min-height:44vh;display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden;background:#0b0e0c}
+#view{max-width:100%;max-height:50vh;border-radius:6px;touch-action:manipulation;display:none}
+#empty{text-align:center;color:var(--mute);padding:30px 20px}
+#empty .big{display:inline-block;margin-top:14px;background:var(--acc);color:#0c1a12;font-weight:600;padding:13px 22px;border-radius:12px;cursor:pointer}
+#empty p{margin:6px 0;line-height:1.5}
+#compare{position:absolute;right:16px;bottom:16px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);color:#fff;border:1px solid rgba(255,255,255,.2);
+  border-radius:99px;padding:8px 14px;font-size:13px;user-select:none;-webkit-user-select:none;display:none;font-family:inherit}
+#hint{position:absolute;left:16px;bottom:16px;font-size:12px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:8px;display:none}
+#presets{display:flex;gap:10px;overflow-x:auto;padding:12px 12px 6px;scrollbar-width:none}
+#presets::-webkit-scrollbar{display:none}
+.pre{flex:0 0 auto;width:78px;text-align:center;cursor:pointer;font-size:12px;color:var(--mute)}
+.pre canvas{width:78px;height:78px;object-fit:cover;border-radius:10px;border:2px solid transparent;display:block;background:#222}
+.pre.on canvas{border-color:var(--acc)} .pre.on{color:var(--text)}
+.tabs{display:flex;gap:6px;padding:8px 12px 4px}
+.tab{flex:1;text-align:center;padding:9px 0;border-radius:10px;background:var(--panel);color:var(--mute);cursor:pointer;font-size:14px;border:1px solid var(--line)}
+.tab.on{color:#0c1a12;background:var(--acc);border-color:var(--acc);font-weight:600}
+#sliders{padding:6px 16px 8px;max-height:34vh;overflow-y:auto}
+.row{padding:7px 0}
+.row .top{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:4px}
+.row .val{color:var(--acc);font-variant-numeric:tabular-nums;min-width:40px;text-align:right;cursor:pointer}
+.row .desc{color:var(--mute);font-size:11.5px;margin-left:6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line);border-radius:4px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;margin-top:-9px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-track{height:4px;background:var(--line);border-radius:4px}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:none}
+footer{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+footer button{flex:1;padding:13px 0;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:15px;font-family:inherit;cursor:pointer}
+footer button.primary{background:var(--acc);color:#0c1a12;border-color:var(--acc);font-weight:600}
+footer button:disabled{opacity:.4}
+#out{position:fixed;inset:0;background:rgba(5,8,6,.96);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;z-index:10;gap:12px}
+#out img{max-width:100%;max-height:62vh;border-radius:8px}
+#out .msg{color:var(--mute);font-size:13px;text-align:center;line-height:1.5;max-width:420px}
+#out .btns{display:flex;gap:8px;width:100%;max-width:420px}
+#out .btns button,#out .btns a{flex:1;padding:13px 0;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:15px;text-align:center;text-decoration:none;font-family:inherit;cursor:pointer}
+#out .btns .primary{background:var(--acc);color:#0c1a12;border-color:var(--acc);font-weight:600}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20;font-size:15px}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>แต่งรูปวิว</h1>
+  <span class="badge">ไม่ใช้ AI · ไม่อัปโหลด</span>
+</header>
+
+<div id="stage">
+  <div id="empty">
+    <div style="font-size:40px">🌿</div>
+    <p>ปรับแสงและสีด้วยสูตรคำนวณเหมือนแอปแต่งรูปทั่วไป<br>ทำงานในเครื่องคุณเท่านั้น รูปไม่ถูกส่งไปไหน</p>
+    <label class="big" for="file">เลือกรูป</label>
+  </div>
+  <canvas id="view"></canvas>
+  <button id="compare">กดค้างดูต้นฉบับ</button>
+  <div id="hint">แตะรูปเพื่อวางตำแหน่งแสงแดด</div>
+</div>
+
+<div id="presets"></div>
+<div class="tabs">
+  <div class="tab on" data-tab="light">แสง</div>
+  <div class="tab" data-tab="color">สี</div>
+  <div class="tab" data-tab="deco">ตกแต่ง</div>
+</div>
+<div id="sliders"></div>
+
+<footer>
+  <label for="file" style="flex:1;display:flex"><button style="pointer-events:none;width:100%" type="button">เลือกรูป</button></label>
+  <button id="reset" disabled>รีเซ็ต</button>
+  <button id="save" class="primary" disabled>บันทึกรูป</button>
+</footer>
+<input type="file" id="file" accept="image/*">
+
+<div id="out">
+  <img id="outImg" alt="รูปที่แต่งแล้ว">
+  <div id="outInfo" class="msg" style="color:var(--acc)"></div>
+  <div class="msg">ไฟล์นี้สร้างจากการปรับสีล้วน ไม่มีลายน้ำหรือข้อมูลบอกว่าใช้ AI<br>ถ้าปุ่มด้านล่างใช้ไม่ได้ ให้กดค้างที่รูปแล้วเลือก "บันทึกรูปภาพ"</div>
+  <div class="btns">
+    <button id="shareBtn" class="primary">แชร์ / บันทึก</button>
+    <a id="dlBtn" download="photo.jpg">ดาวน์โหลด</a>
+  </div>
+  <div class="btns"><button id="closeOut">กลับไปแต่งต่อ</button></div>
+</div>
+<div id="busy">กำลังสร้างรูปความละเอียดเต็ม…</div>
+
+<script>
+// ---------- Parameters ----------
+const DEFS = {
+  light:[
+    ['auto','ปรับแสงอัตโนมัติ',0,100,'ยืดช่วงมืด-สว่าง'],
+    ['exposure','ความสว่าง',-100,100],
+    ['contrast','คอนทราสต์',-100,100],
+    ['highlights','ส่วนสว่าง',-100,100,'ลบ = ดึงฟ้า/เมฆกลับมา'],
+    ['shadows','ส่วนมืด',-100,100,'บวก = เปิดเงาใต้ต้นไม้'],
+    ['clarity','ความคมชัด',-100,100],
+    ['dehaze','ลดหมอก',-100,100],
+  ],
+  color:[
+    ['vibrance','ความสดสีแบบนุ่ม',-100,100],
+    ['saturation','ความอิ่มสี',-100,100],
+    ['temp','อุณหภูมิสี',-100,100,'ลบ = เย็น บวก = อุ่น'],
+    ['tint','โทนเขียว-ม่วง',-100,100],
+    ['sky','ฟ้าให้ฟ้าขึ้น',0,100],
+    ['green','ต้นไม้ให้เขียวขึ้น',-100,100],
+    ['water','น้ำให้ฟ้าใส',0,100],
+  ],
+  deco:[
+    ['gradSky','ไล่สีท้องฟ้า',0,100,'เติมฟ้าส่วนบนของรูป'],
+    ['sun','แสงแดดส่อง',0,100,'แตะรูปเพื่อย้ายตำแหน่ง'],
+    ['glow','แสงฟุ้งนุ่ม',0,100],
+    ['vignette','ขอบมืด',0,100],
+  ]
+};
+const ZERO = {sunX:0.82,sunY:0.06};
+Object.values(DEFS).flat().forEach(d=>ZERO[d[0]]=0);
+
+const PRESETS = [
+  ['ต้นฉบับ',{}],
+  ['สดใส',{auto:40,exposure:4,contrast:8,highlights:-25,shadows:18,clarity:8,dehaze:6,vibrance:28,sky:40,green:25,water:30}],
+  ['ป่าเขียว',{auto:40,contrast:10,highlights:-30,shadows:22,clarity:12,dehaze:8,temp:-4,vibrance:22,green:55,sky:30,water:20,vignette:18}],
+  ['ฟ้าใสน้ำฟ้า',{auto:40,exposure:4,contrast:6,highlights:-35,shadows:18,dehaze:10,temp:-10,vibrance:30,sky:65,water:65,green:25,gradSky:30}],
+  ['แดดเช้า',{auto:50,exposure:8,contrast:10,temp:22,tint:4,highlights:-20,shadows:20,vibrance:25,green:25,sky:25,sun:50,glow:20,vignette:15,sunX:0.15,sunY:0.04}],
+  ['ฟิล์มนุ่ม',{contrast:-10,dehaze:-10,temp:8,saturation:-10,vibrance:15,shadows:15,highlights:-20,glow:25,vignette:25,green:15}],
+  ['ดราม่า',{auto:50,exposure:-5,contrast:22,clarity:28,dehaze:18,highlights:-50,shadows:20,vibrance:25,saturation:-5,sky:55,green:20,vignette:35}],
+];
+
+let P = {...ZERO};
+let tab='light', activePreset=0;
+
+// ---------- Image state ----------
+let img=null, prev=null; // prev = {w,h,src,blur,lo,hi}
+const view=document.getElementById('view'), vctx=view.getContext('2d');
+
+function boxBlur(a,w,h,r){ // separable box blur on Float32 RGB, in place-ish
+  const t=new Float32Array(a.length), n=2*r+1;
+  for(let y=0;y<h;y++){for(let c=0;c<3;c++){let acc=0;const row=y*w;
+    for(let x=-r;x<=r;x++)acc+=a[(row+Math.min(w-1,Math.max(0,x)))*3+c];
+    for(let x=0;x<w;x++){t[(row+x)*3+c]=acc/n;acc+=a[(row+Math.min(w-1,x+r+1))*3+c]-a[(row+Math.max(0,x-r))*3+c];}}}
+  for(let x=0;x<w;x++){for(let c=0;c<3;c++){let acc=0;
+    for(let y=-r;y<=r;y++)acc+=t[(Math.min(h-1,Math.max(0,y))*w+x)*3+c];
+    for(let y=0;y<h;y++){a[(y*w+x)*3+c]=acc/n;acc+=t[(Math.min(h-1,y+r+1)*w+x)*3+c]-t[(Math.max(0,y-r)*w+x)*3+c];}}}
+}
+function makeBlur(source,w,h){
+  // wide smooth blur: work at small size, 3 box passes (~gaussian), then scale up
+  const sw=Math.max(8,Math.round(w/6)), shh=Math.max(8,Math.round(h/6));
+  const s=document.createElement('canvas'); s.width=sw; s.height=shh;
+  const cs=s.getContext('2d'); cs.imageSmoothingQuality='high'; cs.drawImage(source,0,0,sw,shh);
+  const d=cs.getImageData(0,0,sw,shh), f=new Float32Array(sw*shh*3);
+  for(let i=0,j=0;i<d.data.length;i+=4,j+=3){f[j]=d.data[i];f[j+1]=d.data[i+1];f[j+2]=d.data[i+2];}
+  const r=Math.max(1,Math.round(Math.max(sw,shh)/60));
+  boxBlur(f,sw,shh,r);boxBlur(f,sw,shh,r);boxBlur(f,sw,shh,r);
+  for(let i=0,j=0;i<d.data.length;i+=4,j+=3){d.data[i]=f[j];d.data[i+1]=f[j+1];d.data[i+2]=f[j+2];}
+  cs.putImageData(d,0,0);
+  const b=document.createElement('canvas'); b.width=w; b.height=h;
+  const cb=b.getContext('2d'); cb.imageSmoothingQuality='high'; cb.drawImage(s,0,0,w,h);
+  return cb.getImageData(0,0,w,h).data;
+}
+function prepare(source,maxSide,maxArea){
+  let w=source.naturalWidth||source.width, h=source.naturalHeight||source.height;
+  let k=Math.min(1,maxSide/Math.max(w,h)); if(maxArea) k=Math.min(k,Math.sqrt(maxArea/(w*h)));
+  w=Math.max(1,Math.round(w*k)); h=Math.max(1,Math.round(h*k));
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const cx=c.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(source,0,0,w,h);
+  const src=cx.getImageData(0,0,w,h).data;
+  return {w,h,src,blur:makeBlur(c,w,h)};
+}
+function levels(src){
+  const hist=new Uint32Array(256); let n=0;
+  for(let i=0;i<src.length;i+=16){hist[(src[i]*54+src[i+1]*183+src[i+2]*19)>>8]++;n++;}
+  let acc=0,lo=0,hi=255;
+  for(let i=0;i<256;i++){acc+=hist[i]; if(acc>n*0.004){lo=i;break;}}
+  acc=0; for(let i=255;i>=0;i--){acc+=hist[i]; if(acc>n*0.004){hi=i;break;}}
+  return {lo:Math.min(lo/255,0.16),hi:Math.max(hi/255,0.72)};
+}
+
+// ---------- Core processing (pure math, no AI) ----------
+function hw(h,c,w){let d=Math.abs(h-c); if(d>180)d=360-d; return d>=w?0:0.5+0.5*Math.cos(Math.PI*d/w);}
+function sstep(a,b,x){let t=(x-a)/(b-a); t=t<0?0:t>1?1:t; return t*t*(3-2*t);}
+
+function render(S,lv,q,out){
+  const {w:W,h:H,src,blur}=S, p={};
+  for(const k in q) p[k]=(k==='sunX'||k==='sunY')?q[k]:q[k]/100;
+  const a=p.auto, L0=lv.lo*a, L1=lv.hi*a+(1-a), inv=1/(L1-L0), ev=Math.pow(2,p.exposure*1.2);
+  const t=p.temp, tn=p.tint;
+  const kr=(1+t*0.14)*(1+tn*0.04), kg=(1+t*0.03)*(1-tn*0.1), kb=(1-t*0.14)*(1+tn*0.04);
+  const A=p.dehaze*0.13, iA=1/(1-A), satD=p.dehaze*0.25;
+  // contrast LUT
+  const N=2048, lut=new Float32Array(N+1), c=p.contrast, e=c>=0?1+c*1.6:1/(1-c*1.4);
+  for(let i=0;i<=N;i++){const x=i/N; lut[i]=x<0.5?0.5*Math.pow(2*x,e):1-0.5*Math.pow(2*(1-x),e);}
+  // per-row sky gradient factor
+  const grad=new Float32Array(H);
+  if(p.gradSky>0) for(let y=0;y<H;y++) grad[y]=p.gradSky*sstep(0.6,0,y/H);
+  const D=Math.max(W,H), sx=p.sunX*W, sy=p.sunY*H;
+  const o=out.data;
+  const sh=p.shadows, hl=p.highlights, cl=p.clarity, vb=p.vibrance, sat=p.saturation, sk=p.sky, gr=p.green, wt=p.water;
+  const sun=p.sun, glow=p.glow, vig=p.vignette;
+  let i=0;
+  for(let y=0;y<H;y++){
+    const gy=grad[y];
+    for(let x=0;x<W;x++,i+=4){
+      let r=(src[i]/255-L0)*inv*ev*kr, g=(src[i+1]/255-L0)*inv*ev*kg, b=(src[i+2]/255-L0)*inv*ev*kb;
+      let lb=((0.2126*blur[i]+0.7152*blur[i+1]+0.0722*blur[i+2])/255-L0)*inv*ev;
+      lb=lb<0?0:lb>1?1:lb;
+      const L=0.2126*r+0.7152*g+0.0722*b;
+      // clarity (local contrast in midtones)
+      if(cl!==0){const Lc=L<0?0:L>1?1:L, m=1-(2*Lc-1)*(2*Lc-1), d=cl*0.9*(L-lb)*m; r+=d;g+=d;b+=d;}
+      // shadows / highlights (based on local brightness)
+      if(sh!==0||hl!==0){const ws=(1-lb)*(1-lb)*(1-lb); let G=(1+sh*1.0*ws)*(1+hl*0.4*lb*lb*(1-0.6*sstep(0.9,1.05,L))); if(G<0.1)G=0.1; r*=G;g*=G;b*=G;}
+      if(A!==0){r=(r-A)*iA;g=(g-A)*iA;b=(b-A)*iA;}
+      r=r<0?0:r>1?1:r; g=g<0?0:g>1?1:g; b=b<0?0:b>1?1:b;
+      r=lut[(r*N)|0]; g=lut[(g*N)|0]; b=lut[(b*N)|0];
+      // HSV for color work
+      let mx=r>g?(r>b?r:b):(g>b?g:b), mn=r<g?(r<b?r:b):(g<b?g:b), dd=mx-mn, v=mx, s=mx>0?dd/mx:0, h=0;
+      if(dd>0){ if(mx===r)h=60*(((g-b)/dd)%6); else if(mx===g)h=60*((b-r)/dd+2); else h=60*((r-g)/dd+4); if(h<0)h+=360; }
+      if(dd>0.004){
+        if(gr!==0){const wg=hw(h,115,60), wy=hw(h,68,28);
+          s*=1+gr*0.65*wg+gr*0.4*wy; if(gr>0){h+=gr*16*wy; v*=1-gr*0.05*wg;} }
+        if(sk>0){const wbl=hw(h,215,38)*sstep(0.22,0.35,s); s*=1+sk*0.35*wbl;}
+        if(wt>0){const wc=hw(h,185,32); s*=1+wt*0.9*wc*sstep(0.05,0.15,s); h+=(190-h)*wt*0.4*wc; v*=1+wt*0.05*wc;}
+        const skin=hw(h,28,25);
+        if(vb>0) s+=vb*1.1*(1-s)*s*(1-0.6*skin)*sstep(0.03,0.12,s); else if(vb<0) s*=1+vb;
+        s*=1+sat+satD;
+        if(s>1)s=1; if(s<0)s=0; if(v>1)v=1;
+        // HSV -> RGB
+        h=((h%360)+360)%360;
+        const C=v*s, X=C*(1-Math.abs((h/60)%2-1)), m=v-C, sc=(h/60)|0;
+        if(sc===0){r=C;g=X;b=0}else if(sc===1){r=X;g=C;b=0}else if(sc===2){r=0;g=C;b=X}
+        else if(sc===3){r=0;g=X;b=C}else if(sc===4){r=X;g=0;b=C}else{r=C;g=0;b=X}
+        r+=m;g+=m;b+=m;
+      } else if(sat+satD<0){ /* neutral pixel, nothing */ }
+      // sky: tint toward deep blue using a smooth mask from the blurred layer (keeps clouds clean)
+      if(sk>0){const br=blur[i],bg=blur[i+1],bb=blur[i+2], bmx=br>bg?(br>bb?br:bb):(bg>bb?bg:bb), bmn=br<bg?(br<bb?br:bb):(bg<bb?bg:bb);
+        if(bb===bmx&&bmx>60){const bs=(bmx-bmn)/bmx, bh=bmx===bmn?0:240+60*(br-bg)/(bmx-bmn);
+          const Lk=0.2126*r+0.7152*g+0.0722*b, k=sk*hw(bh,215,45)*sstep(0.06,0.2,bs)*(1-0.8*sstep(0.8,0.97,Lk))*0.75;
+          if(k>0){r*=1-k*0.5; g*=1-k*0.24; b*=1+k*0.02;}}}
+      // graduated sky
+      if(gy>0){const Lg=0.2126*r+0.7152*g+0.0722*b, lm=sstep(0.35,0.8,lb)*(1-0.75*sstep(0.82,0.98,Lg)), k=gy*lm*0.6;
+        r*=1-k*0.45; g*=1-k*0.22; b*=1+k*0.04;}
+      // soft glow (orton-ish, uses blurred layer)
+      if(glow>0){const gl=glow*0.35*sstep(0.3,1,lb); r=1-(1-r)*(1-gl*lb*1.02); g=1-(1-g)*(1-gl*lb); b=1-(1-b)*(1-gl*lb*0.95);}
+      // sun
+      if(sun>0){const dx=(x-sx)/D, dy=(y-sy)/D, d2=dx*dx+dy*dy, s2=sun*(0.8*Math.exp(-d2/0.012)+0.4*Math.exp(-d2/0.12));
+        r=1-(1-r)*(1-s2); g=1-(1-g)*(1-s2*0.86); b=1-(1-b)*(1-s2*0.6);}
+      // vignette
+      if(vig>0){const dx=(x/W-0.5)*2, dy=(y/H-0.5)*2, d=Math.sqrt(dx*dx+dy*dy)*0.7071, f=1-vig*0.6*sstep(0.45,1.1,d); r*=f;g*=f;b*=f;}
+      o[i]=r*255+0.5; o[i+1]=g*255+0.5; o[i+2]=b*255+0.5; o[i+3]=255;
+    }
+  }
+  return out;
+}
+
+// ---------- UI ----------
+let outData=null, pending=false, showingOrig=false;
+function draw(){
+  if(!prev||pending) return; pending=true;
+  requestAnimationFrame(()=>{pending=false;
+    if(showingOrig){vctx.putImageData(new ImageData(new Uint8ClampedArray(prev.src),prev.w,prev.h),0,0);return;}
+    render(prev,prev.lv,P,outData); vctx.putImageData(outData,0,0);});
+}
+function buildSliders(){
+  const box=document.getElementById('sliders'); box.innerHTML='';
+  DEFS[tab].forEach(([k,label,mn,mx,desc])=>{
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML=`<div class="top"><span>${label}${desc?`<span class="desc">${desc}</span>`:''}</span><span class="val" title="แตะเพื่อรีเซ็ต">${P[k]}</span></div><input type="range" min="${mn}" max="${mx}" step="1" value="${P[k]}">`;
+    const inp=row.querySelector('input'), val=row.querySelector('.val');
+    inp.addEventListener('input',()=>{P[k]=+inp.value; val.textContent=P[k]; markCustom(); draw();});
+    val.addEventListener('click',()=>{P[k]=0; inp.value=0; val.textContent=0; draw();});
+    box.appendChild(row);
+  });
+  document.getElementById('hint').style.display=(tab==='deco'&&prev)?'block':'none';
+}
+function markCustom(){document.querySelectorAll('.pre').forEach(e=>e.classList.remove('on'));}
+function applyPreset(i){P={...ZERO,...PRESETS[i][1]}; activePreset=i;
+  document.querySelectorAll('.pre').forEach((e,j)=>e.classList.toggle('on',j===i)); buildSliders(); draw();}
+function buildPresets(){
+  const box=document.getElementById('presets'); box.innerHTML='';
+  const small=prepare(img,200); const lv=levels(small.src);
+  // square crop thumbnail
+  PRESETS.forEach(([name,q],i)=>{
+    const d=document.createElement('div'); d.className='pre'+(i===activePreset?' on':'');
+    const t=document.createElement('canvas'); t.width=small.w; t.height=small.h;
+    t.getContext('2d').putImageData(render(small,lv,{...ZERO,...q},new ImageData(small.w,small.h)),0,0);
+    const m=Math.min(small.w,small.h), c=document.createElement('canvas'); c.width=c.height=m;
+    c.getContext('2d').drawImage(t,(small.w-m)/2,(small.h-m)/2,m,m,0,0,m,m);
+    d.appendChild(c); d.appendChild(document.createTextNode(name));
+    d.onclick=()=>applyPreset(i); box.appendChild(d);
+  });
+}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on')); t.classList.add('on'); tab=t.dataset.tab; buildSliders();});
+
+document.getElementById('file').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f), im=new Image();
+  im.onload=()=>{img=im;
+    prev=prepare(im,1400); prev.lv=levels(prev.src);
+    view.width=prev.w; view.height=prev.h; outData=new ImageData(prev.w,prev.h);
+    document.getElementById('empty').style.display='none'; view.style.display='block';
+    document.getElementById('compare').style.display='block';
+    document.getElementById('save').disabled=false; document.getElementById('reset').disabled=false;
+    buildPresets(); applyPreset(activePreset||1);
+  };
+  im.onerror=()=>alert('เปิดรูปนี้ไม่ได้ ลองใช้ไฟล์ JPG หรือ PNG');
+  im.src=url; e.target.value='';
+});
+
+const cmp=document.getElementById('compare');
+const on=e=>{e.preventDefault();showingOrig=true;cmp.textContent='ต้นฉบับ';draw();};
+const off=()=>{if(!showingOrig)return;showingOrig=false;cmp.textContent='กดค้างดูต้นฉบับ';draw();};
+cmp.addEventListener('pointerdown',on); ['pointerup','pointerleave','pointercancel'].forEach(ev=>cmp.addEventListener(ev,off));
+cmp.addEventListener('contextmenu',e=>e.preventDefault());
+
+view.addEventListener('click',e=>{
+  if(tab!=='deco') return;
+  const r=view.getBoundingClientRect(); P.sunX=(e.clientX-r.left)/r.width; P.sunY=(e.clientY-r.top)/r.height;
+  if(!P.sun){P.sun=50; buildSliders();} markCustom(); draw();
+});
+document.getElementById('reset').onclick=()=>applyPreset(0);
+
+// ---------- Export ----------
+let lastBlob=null, lastUrl=null;
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function exportAt(maxArea){
+  // full original resolution unless the browser's canvas limit forces a cap
+  const full=prepare(img,100000,maxArea);
+  const c=document.createElement('canvas'); c.width=full.w; c.height=full.h;
+  const cx=c.getContext('2d'); if(!cx) throw new Error('canvas');
+  cx.putImageData(render(full,levels(full.src),P,cx.createImageData(full.w,full.h)),0,0);
+  return {c,w:full.w,h:full.h};
+}
+document.getElementById('save').onclick=()=>{
+  const busy=document.getElementById('busy'); busy.style.display='flex';
+  setTimeout(()=>{
+    let res=null;
+    const tries=IS_IOS?[16700000]:[60000000,33000000,16700000];
+    for(const a of tries){ try{res=exportAt(a);break;}catch(e){res=null;} }
+    if(!res){busy.style.display='none';alert('รูปใหญ่เกินไปสำหรับเครื่องนี้');return;}
+    const ow=img.naturalWidth, oh=img.naturalHeight;
+    res.c.toBlob(b=>{
+      busy.style.display='none';
+      if(!b){alert('บันทึกไม่สำเร็จ ลองอีกครั้ง');return;}
+      lastBlob=b; if(lastUrl)URL.revokeObjectURL(lastUrl); lastUrl=URL.createObjectURL(b);
+      const d=new Date(), name=`photo_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.jpg`;
+      document.getElementById('outImg').src=lastUrl;
+      const dl=document.getElementById('dlBtn'); dl.href=lastUrl; dl.download=name; lastBlob.name=name;
+      document.getElementById('outInfo').textContent=`ขนาด ${res.w}×${res.h} px`+(res.w<ow?` (ต้นฉบับ ${ow}×${oh} — ย่อลงเพราะเกินขีดจำกัดของเบราว์เซอร์)`:' · เท่าต้นฉบับ')+` · ${(b.size/1048576).toFixed(1)} MB`;
+      document.getElementById('out').style.display='flex';
+    },'image/jpeg',0.97);
+  },30);
+};
+document.getElementById('shareBtn').onclick=async()=>{
+  try{
+    const f=new File([lastBlob],lastBlob.name||'photo.jpg',{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f]});
+    else document.getElementById('dlBtn').click();
+  }catch(e){ if(e.name!=='AbortError') document.getElementById('dlBtn').click(); }
+};
+document.getElementById('closeOut').onclick=()=>document.getElementById('out').style.display='none';
+
+buildSliders();
+</script>
+</body>
+</html>
